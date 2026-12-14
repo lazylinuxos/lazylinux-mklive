@@ -7,6 +7,10 @@ fi
 
 de="$1"
 path="lazylinux-$de-x86_64-$(date +%Y%m%d).iso"
+include_args=(-I ./common/)
+if [[ "$de" == xfce-personal ]]; then
+  include_args+=(-I ./profiles/xfce-personal/)
+fi
 
 yes | ./mkiso.sh \
     -a "x86_64" \
@@ -17,4 +21,4 @@ yes | ./mkiso.sh \
     -r https://repo-default.voidlinux.org/current/nonfree \
     -r https://github.com/xlibre-void/xlibre/releases/latest/download \
     -r https://github.com/sonicde-void/sonicde-void/releases/latest/download \
-    -- -C "live.autologin" -v "linux-mainline" -o "$path" -I ./common/ -I ./profiles/$de/
+    -- -C "live.autologin" -v "linux-mainline" -o "$path" "${include_args[@]}"

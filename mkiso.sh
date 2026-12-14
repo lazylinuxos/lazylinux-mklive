@@ -137,7 +137,6 @@ build_variant() {
     FONTS="font-misc-misc terminus-font dejavu-fonts-ttf"
     WAYLAND_PKGS="$GFX_WL_PKGS $FONTS orca"
     XORG_PKGS="xlibre setxkbmap xauth font-misc-misc terminus-font dejavu-fonts-ttf noto-fonts-emoji noto-fonts-ttf alsa-utils alsa-ucm-conf sof-firmware orca"
-    XORG_PKGS_NO_XLIBRE="${XORG_PKGS#xlibre }"
     CUSTOM_PKGS="$(grep -h '^[^#].' "${PACKAGE_FILES[@]}")"
     PKGS_TO_IGNORE="parole"
     SERVICES="sshd chronyd podman tlp cupsd bluetoothd cronie snooze-daily socklog-unix nanoklogd preload nix-daemon smbd"
@@ -153,15 +152,18 @@ build_variant() {
             SERVICES="$SERVICES acpid dhcpcd wpa_supplicant lightdm dbus polkitd"
             LIGHTDM_SESSION=enlightenment
         ;;
-        xfce*)
+        xfce)
+            PKGS="$PKGS lazy-xfce"
+        ;;
+        xfce-personal)
             PKGS="$PKGS $XORG_PKGS lightdm lightdm-gtk-greeter xfce4 gnome-themes-standard gnome-keyring network-manager-applet gvfs-afc gvfs-mtp gvfs-smb udisks2 xfce4-pulseaudio-plugin"
             SERVICES="$SERVICES dbus lightdm NetworkManager polkitd"
             LIGHTDM_SESSION=xfce
-
-            if [ "$variant" == "xfce-wayland" ]; then
-                PKGS="$PKGS $WAYLAND_PKGS labwc"
-                LIGHTDM_SESSION="xfce-wayland"
-            fi
+        ;;
+        xfce-wayland)
+            PKGS="$PKGS $XORG_PKGS $WAYLAND_PKGS lightdm lightdm-gtk-greeter xfce4 gnome-themes-standard gnome-keyring network-manager-applet gvfs-afc gvfs-mtp gvfs-smb udisks2 xfce4-pulseaudio-plugin labwc"
+            SERVICES="$SERVICES dbus lightdm NetworkManager polkitd"
+            LIGHTDM_SESSION=xfce-wayland
         ;;
         mate)
             PKGS="$PKGS $XORG_PKGS lightdm lightdm-gtk-greeter mate mate-extra gnome-keyring network-manager-applet gvfs-afc gvfs-mtp gvfs-smb udisks2"
@@ -191,26 +193,19 @@ build_variant() {
             SERVICES="$SERVICES dbus dhcpcd wpa_supplicant sddm polkitd"
         ;;
         sonicde)
-            PKGS="$PKGS $XORG_PKGS sonicde-meta sonic-terminal sonic-ecco NetworkManager"
-            SERVICES="$SERVICES dbus NetworkManager sddm"
+            PKGS="$PKGS lazy-sonicde"
         ;;
         skarwm-anush)
-            PKGS="$PKGS $XORG_PKGS lightdm lightdm-gtk-greeter skarwm anush gvfs gvfs-afc gvfs-mtp gvfs-smb udisks2"
-            SERVICES="$SERVICES acpid dhcpcd elogind lightdm dbus NetworkManager polkitd power-profiles-daemon"
-            LIGHTDM_SESSION=skarwm
+            PKGS="$PKGS lazy-skarwm-anush"
         ;;
         oxwm)
-            PKGS="$PKGS $XORG_PKGS lightdm lightdm-gtk-greeter oxwm gvfs gvfs-afc gvfs-mtp gvfs-smb udisks2"
-            SERVICES="$SERVICES acpid dhcpcd elogind lightdm dbus NetworkManager polkitd power-profiles-daemon"
-            LIGHTDM_SESSION=oxwm
+            PKGS="$PKGS lazy-oxwm"
         ;;
         mango-dms)
-            PKGS="$PKGS $XORG_PKGS_NO_XLIBRE $WAYLAND_PKGS cliphist mangowc dms-shell dgop dsearch dcal ImageMagick mate-polkit matugen qt5-wayland qt6-wayland quickshell wayland-devel wayland-protocols xdg-desktop-portal-wlr"
-            SERVICES="$SERVICES dbus elogind sddm NetworkManager polkitd power-profiles-daemon"
-            ;;
+            PKGS="$PKGS lazy-mango-dms"
+        ;;
         umbriel-noctalia)
-            PKGS="$PKGS $XORG_PKGS_NO_XLIBRE $WAYLAND_PKGS cliphist umbriel-git noctalia ImageMagick mate-polkit matugen qt5-wayland qt6-wayland quickshell wayland-devel wayland-protocols xdg-desktop-portal-umbriel-git"
-            SERVICES="$SERVICES dbus elogind sddm NetworkManager polkitd power-profiles-daemon"
+            PKGS="$PKGS lazy-umbriel-noctalia"
             ;;
         *)
             >&2 echo "Unknown variant $variant"
@@ -238,9 +233,14 @@ EOF
 
     setup_pipewire
 
+    INSTALL_PAYLOAD_ARGS=()
+    if [ "$variant" = xfce ] && [ "$WANT_INSTALLER" = yes ]; then
+        INSTALL_PAYLOAD_ARGS=(-N installer/catalogs/packages.tsv)
+    fi
+
     # -o "$IMG"
     ./mklive.sh -a "$TARGET_ARCH" -T "LazyLinux" -p "$PKGS $CUSTOM_PKGS" -S "$SERVICES" -I "$INCLUDEDIR" -g "$PKGS_TO_IGNORE" \
-        ${KERNEL_PKG:+-v $KERNEL_PKG} ${REPO} "$@"
+        "${INSTALL_PAYLOAD_ARGS[@]}" ${KERNEL_PKG:+-v $KERNEL_PKG} ${REPO} "$@"
 
 	cleanup
 }

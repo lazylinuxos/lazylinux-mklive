@@ -94,6 +94,7 @@ usage() {
 	 -p "<pkg> ..."     Install additional packages in the ISO image
 	 -g "<pkg> ..."     Ignore packages when building the ISO image
 	 -I <includedir>    Include directory structure under given path in the ROOTFS
+	 -N <catalog>       Embed a neutral Calamares target from the package catalog
 	 -S "<service> ..." Enable services in the ISO image
 	 -e <shell>         Default shell of the root user (must be absolute path).
 	                    Set the live.shell kernel argument to change the default shell of anon.
@@ -212,6 +213,91 @@ copy_include_directories() {
         info_msg "=> copying include directory '$includedir' ..."
         find "$includedir" -mindepth 1 -maxdepth 1 ! -name extra.packages -exec cp -rfpPv {} "$ROOTFS"/ \;
     done
+}
+
+validate_install_payload() {
+    local payload_root=$1 required forbidden
+
+    for required in \
+        etc/runit \
+        etc/ssl/certs/ca-certificates.crt \
+        sbin/runit \
+        usr/bin/NetworkManager \
+        usr/bin/xbps-install; do
+        if [ ! -e "$payload_root/$required" ]; then
+            echo "install payload is missing $required" >&2
+            return 1
+        fi
+    done
+
+    for forbidden in \
+        home/anon \
+        usr/bin/calamares \
+        usr/bin/xfce4-session \
+        usr/sbin/lightdm \
+        usr/bin/sddm; do
+        if [ -e "$payload_root/$forbidden" ]; then
+            echo "install payload contains $forbidden" >&2
+            return 1
+        fi
+    done
+
+    if find "$payload_root/boot" -maxdepth 1 -type f -name 'vmlinuz*' -print -quit 2>/dev/null | grep -q .; then
+        echo "install payload contains a kernel" >&2
+        return 1
+    fi
+}
+
+build_install_payload() {
+    local payload_root=$BUILDDIR/install-root
+    local payload_image=$IMAGEDIR/LiveOS/installer-rootfs.squashfs
+    local bootstrap_manifest
+    local -a bootstrap_packages payload_packages
+
+    if [ ! -f "$INSTALL_PAYLOAD_CATALOG" ]; then
+        die "Install payload catalog not found: $INSTALL_PAYLOAD_CATALOG"
+    fi
+
+    bootstrap_manifest=$(dirname "$INSTALL_PAYLOAD_CATALOG")/neutral-base.packages
+    if [ ! -f "$bootstrap_manifest" ]; then
+        die "Install payload bootstrap manifest not found: $bootstrap_manifest"
+    fi
+
+    mapfile -t bootstrap_packages < <(awk 'NF && $1 !~ /^#/ { print $1 }' "$bootstrap_manifest")
+    mapfile -t payload_packages < <(
+        awk -F '\t' '$2 == "base" { print $1 }' "$INSTALL_PAYLOAD_CATALOG"
+    )
+    if [ "${#bootstrap_packages[@]}" -eq 0 ]; then
+        die "Install payload bootstrap manifest contains no packages"
+    fi
+    if [ "${#payload_packages[@]}" -eq 0 ]; then
+        die "Install payload catalog contains no base packages"
+    fi
+
+    mkdir -p "$payload_root"
+    copy_void_keys "$payload_root"
+    XBPS_ARCH=$TARGET_ARCH "$XBPS_INSTALL_CMD" -r "$payload_root" \
+        ${XBPS_REPOSITORY} -c "$XBPS_CACHEDIR" -Sy \
+        "${bootstrap_packages[@]}" "${payload_packages[@]}" || \
+        die "Failed to install the neutral payload"
+
+    cp -a common/. "$payload_root"/
+    rm -rf \
+        "$payload_root/etc/calamares" \
+        "$payload_root/etc/skel/Desktop/calamares.desktop" \
+        "$payload_root/extra.packages" \
+        "$payload_root/home/anon" \
+        "$payload_root/usr/bin/lazy-installer" \
+        "$payload_root/usr/sbin/lazy-installer"
+
+    validate_install_payload "$payload_root" || die "Invalid neutral install payload"
+
+    mkdir -p "$(dirname "$payload_image")"
+    "$VOIDHOSTDIR/usr/bin/mksquashfs" "$payload_root" "$payload_image" \
+        -noappend -comp "$SQUASHFS_COMPRESSION" || \
+        die "Failed to create neutral install payload"
+    chmod 444 "$payload_image"
+    rm -rf "$payload_root"
 }
 
 generate_initramfs() {
@@ -508,7 +594,7 @@ generate_iso_image() {
 #
 # main()
 #
-while getopts "a:b:r:H:c:C:T:Kk:l:i:I:S:e:s:o:p:g:v:P:x:Vh" opt; do
+while getopts "a:b:r:H:c:C:T:Kk:l:i:I:N:S:e:s:o:p:g:v:P:x:Vh" opt; do
 	case $opt in
 		a) TARGET_ARCH="$OPTARG";;
 		b) BASE_SYSTEM_PKG="$OPTARG";;
@@ -521,6 +607,7 @@ while getopts "a:b:r:H:c:C:T:Kk:l:i:I:S:e:s:o:p:g:v:P:x:Vh" opt; do
 		l) LOCALE="$OPTARG";;
 		i) INITRAMFS_COMPRESSION="$OPTARG";;
 		I) INCLUDE_DIRS+=("$OPTARG");;
+		N) INSTALL_PAYLOAD_CATALOG="$OPTARG";;
 		S) SERVICE_LIST="$SERVICE_LIST $OPTARG";;
 		e) ROOT_SHELL="$OPTARG";;
 		s) SQUASHFS_COMPRESSION="$OPTARG";;
@@ -614,6 +701,7 @@ STEP_COUNT=10
 [ "${#IGNORE_PKGS[@]}" -gt 0 ] && STEP_COUNT=$((STEP_COUNT+1))
 [ -n "$ROOT_SHELL" ] && STEP_COUNT=$((STEP_COUNT+1))
 [ -n "$POSTSETUP_SCRIPT" ] && STEP_COUNT=$((STEP_COUNT+1))
+[ -n "$INSTALL_PAYLOAD_CATALOG" ] && STEP_COUNT=$((STEP_COUNT+1))
 
 : ${SYSLINUX_DATADIR:="$VOIDTARGETDIR"/usr/lib/syslinux}
 : ${GRUB_DATADIR:="$VOIDTARGETDIR"/usr/share/grub}
@@ -717,6 +805,11 @@ fi
 if [ "${#INCLUDE_DIRS[@]}" -gt 0 ];then
     print_step "Copying directory structures into the rootfs ..."
     copy_include_directories
+fi
+
+if [ -n "$INSTALL_PAYLOAD_CATALOG" ]; then
+    print_step "Building neutral installation payload ..."
+    build_install_payload
 fi
 
 if [ -n "$POSTSETUP_SCRIPT" ]; then

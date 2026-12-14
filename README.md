@@ -116,6 +116,12 @@ Other options can be passed directly to mklive.sh by specifying them after the -
 See mklive.sh -h for more details.
 ```
 
+The six LazyLinux variants (`xfce`, `mango-dms`, `umbriel-noctalia`, `oxwm`,
+`skarwm-anush`, and `sonicde`) install matching `lazy-<profile>` packages from
+`lazy-repo`. Their `profiles/<name>/extra.packages` files remain live-image
+application lists; raw profile overlays are no longer copied by
+`lazy-build.sh`.
+
 ### mklive.sh
 
 ```
@@ -141,6 +147,7 @@ OPTIONS
  -p "<pkg> ..."     Install additional packages in the ISO image
  -g "<pkg> ..."     Ignore packages when building the ISO image
  -I <includedir>    Include directory structure under given path in the ROOTFS
+ -N <catalog>       Embed a neutral Calamares target from the package catalog
  -S "<service> ..." Enable services in the ISO image
  -e <shell>         Default shell of the root user (must be absolute path).
                     Set the live.shell kernel argument to change the default shell of anon.
@@ -258,4 +265,3 @@ OPTIONS
  -h                 Show this help and exit
  -V                 Show version and exit
 ```
-
