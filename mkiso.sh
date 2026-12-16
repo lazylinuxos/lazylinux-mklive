@@ -154,6 +154,8 @@ build_variant() {
         ;;
         xfce)
             PKGS="$PKGS lazy-xfce"
+            SERVICES="$SERVICES dbus lightdm NetworkManager polkitd"
+            LIGHTDM_SESSION=xfce         
         ;;
         xfce-personal)
             PKGS="$PKGS $XORG_PKGS lightdm lightdm-gtk-greeter xfce4 gnome-themes-standard gnome-keyring network-manager-applet gvfs-afc gvfs-mtp gvfs-smb udisks2 xfce4-pulseaudio-plugin"
@@ -194,18 +196,25 @@ build_variant() {
         ;;
         sonicde)
             PKGS="$PKGS lazy-sonicde"
+            SERVICES="$SERVICES dbus elogind sddm NetworkManager polkitd power-profiles-daemon"
         ;;
         skarwm-anush)
             PKGS="$PKGS lazy-skarwm-anush"
+            SERVICES="$SERVICES acpid dbus elogind lightdm NetworkManager polkitd power-profiles-daemon"
+            LIGHTDM_SESSION=skarwm
         ;;
         oxwm)
             PKGS="$PKGS lazy-oxwm"
+            SERVICES="$SERVICES acpid dbus elogind lightdm NetworkManager polkitd power-profiles-daemon"
+            LIGHTDM_SESSION=oxwm
         ;;
         mango-dms)
             PKGS="$PKGS lazy-mango-dms"
+            SERVICES="$SERVICES dbus elogind greetd NetworkManager polkitd power-profiles-daemon"
         ;;
         umbriel-noctalia)
             PKGS="$PKGS lazy-umbriel-noctalia"
+            SERVICES="$SERVICES dbus elogind greetd NetworkManager polkitd power-profiles-daemon"
             ;;
         *)
             >&2 echo "Unknown variant $variant"
