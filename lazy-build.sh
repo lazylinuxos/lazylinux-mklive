@@ -6,7 +6,7 @@ if [[ "$#" -lt 1 ]]; then
 fi
 
 de="$1"
-path="lazylinux-$de-x86_64-$(date +%Y%m%d).iso"
+path="lazylinux-xlibre-x86_64-$(date +%Y%m%d).iso"
 include_args=(-I ./common/)
 if [[ "$de" == xfce-personal ]]; then
   include_args+=(-I ./profiles/xfce-personal/)
