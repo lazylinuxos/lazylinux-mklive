@@ -233,6 +233,9 @@ validate_install_payload() {
     for forbidden in \
         home/anon \
         usr/bin/calamares \
+        usr/bin/lazy-calamares \
+        usr/lib/calamares \
+        usr/share/applications/calamares.desktop \
         usr/bin/xfce4-session \
         usr/sbin/lightdm \
         usr/bin/sddm; do
@@ -287,8 +290,11 @@ build_install_payload() {
         "$payload_root/etc/skel/Desktop/calamares.desktop" \
         "$payload_root/extra.packages" \
         "$payload_root/home/anon" \
+        "$payload_root/usr/bin/lazy-calamares" \
         "$payload_root/usr/bin/lazy-installer" \
-        "$payload_root/usr/sbin/lazy-installer"
+        "$payload_root/usr/sbin/lazy-installer" \
+        "$payload_root/usr/share/applications/calamares.desktop" \
+        "$payload_root/usr/lib/calamares"
 
     validate_install_payload "$payload_root" || die "Invalid neutral install payload"
 
@@ -307,8 +313,8 @@ generate_initramfs() {
     copy_autoinstaller_files "$ROOTFS"
 
     # Enable plymouth
-    if [ -f $ROOTFS/etc/plymouth/plymouthd.conf ]; then
-        chroot $ROOTFS plymouth-set-default-theme -R lazylinux-logo
+    if [ -x "$ROOTFS/usr/bin/plymouth-set-default-theme" ]; then
+        chroot "$ROOTFS" plymouth-set-default-theme -R lazylinux-logo
     fi
 
     chroot "$ROOTFS" env -i PATH="/usr/local/bin:/usr/local/sbin:/usr/bin:/usr/sbin:/bin:/sbin" \
@@ -628,7 +634,7 @@ shift $((OPTIND - 1))
 XBPS_REPOSITORY="$XBPS_REPOSITORY --repository=https://github.com/lazylinuxos/lazy-repo/releases/latest/download --repository=https://repo-default.voidlinux.org/current --repository=https://repo-default.voidlinux.org/current/musl --repository=https://repo-default.voidlinux.org/current/aarch64"
 
 # Configure dracut to use overlayfs for the writable overlay.
-BOOT_CMDLINE="$BOOT_CMDLINE rd.overlayfs=1 "
+BOOT_CMDLINE="$BOOT_CMDLINE rd.overlay=1 "
 
 HOST_ARCH=$(xbps-uhelper arch)
 

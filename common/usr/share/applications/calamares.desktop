@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Install LazyLinux
+GenericName=System Installer
+Keywords=calamares;system;installer;
+TryExec=lazy-calamares
+Exec=lazy-calamares
+Comment=Calamares — LazyLinux Linux Installer
+Icon=sloth
+Terminal=false
+StartupNotify=true
+Categories=Qt;System;
+X-AppStream-Ignore=true

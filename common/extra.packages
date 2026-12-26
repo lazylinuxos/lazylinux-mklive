@@ -144,6 +144,8 @@
     void-repo-multilib
     void-repo-multilib-nonfree
     void-repo-nonfree
+    xlibre-repo
+    sonicde-repo
 
 # GUI
     dconf-editor
@@ -157,6 +159,7 @@
     plymouth
     redshift-gtk
     remmina
+    rio
     simple-scan
     syncthing
     syncthingtray
@@ -170,7 +173,10 @@
 
 # LAZY REPO PACKAGES
     brave-origin-bin
+    gram-bin
+    nare
     calamares
+    yad
     distrobox
     mindwtr-bin
     onlyoffice-bin

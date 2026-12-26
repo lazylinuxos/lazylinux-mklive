@@ -1435,8 +1435,8 @@ Root partition not empty! Aborting..." ${MSGBOXSIZE}
 
     NETWORK_DONE="$(get_option NETWORK)"
     # Enable plymouth
-    if [ -f $TARGETDIR/etc/plymouth/plymouthd.conf ]; then
-        chroot $TARGETDIR plymouth-set-default-theme -R lazylinux_logo >>$LOG 2>&1
+    if [ -x $TARGETDIR/usr/bin/plymouth-set-default-theme ]; then
+        chroot $TARGETDIR plymouth-set-default-theme -R lazylinux-logo >>$LOG 2>&1
     fi
 
     # network settings for target
