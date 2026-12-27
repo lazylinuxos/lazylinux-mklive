@@ -20,3 +20,15 @@ if [ -f ${NEWROOT}/etc/vconsole.conf ]; then
 elif [ -f ${NEWROOT}/etc/rc.conf ]; then
     sed -e "s,^#KEYMAP=.*,KEYMAP=$KEYMAP," -i $NEWROOT/etc/rc.conf
 fi
+
+# set timezone from timezone=Region/City, if valid.
+TIMEZONE=$(getarg timezone)
+case "$TIMEZONE" in
+    ""|/*|*..*) ;;
+    *)
+        if [ -f "${NEWROOT}/usr/share/zoneinfo/${TIMEZONE}" ]; then
+            ln -sf "/usr/share/zoneinfo/${TIMEZONE}" "${NEWROOT}/etc/localtime"
+            printf '%s\n' "$TIMEZONE" > "${NEWROOT}/etc/timezone"
+        fi
+        ;;
+esac

@@ -18,15 +18,11 @@
     qt6-declarative
     qt6-svg
     qt6ct
-    sddm
     usbutils
     util-linux
-    xcalc
     xdg-desktop-portal
     xdg-utils
-    xf86-input-synaptics
     xinit
-    xorg
     xorg-server
 
 # PRINTER
@@ -34,13 +30,9 @@
 
 # UTILITIES
     btop
-    Clipboard
-    feh
     hddtemp
-    mpv
     mupdf
     nwg-look
-    qimgv
     smartmontools
     udiskie
     ufw
@@ -57,12 +49,6 @@
     kpmcore
     libblkid
     parted
-    Thunar
-    thunar-archive-plugin
-    thunar-media-tags-plugin
-    thunar-shares-plugin
-    thunar-volman
-    xfce4-terminal
     xfsprogs
 
 # GUI
@@ -70,11 +56,9 @@
     galculator-gtk3
     gparted
     gufw
-    kitty
+    rio
     qbittorrent
     qdirstat
-    qtpass
-    superseedr
 
 # LAZY REPO PACKAGES
     adw-gtk3-theme
@@ -83,3 +67,8 @@
     dcal
     termscp-bin
     ytsub
+
+# DEFAULTS / TOOLS
+    deadbeef
+    vlc
+    FeatherPad

@@ -16,7 +16,6 @@
     tesseract-ocr-rus
     tesseract-ocr-script-Armenian
     xarchiver
-    xterm
 
 # GUI
     cortile
@@ -25,13 +24,13 @@
     galculator-gtk3
     gparted
     gufw
-    kitty
+    nare
+    xfce4-terminal
     lightdm-gtk-greeter-settings
     linux-wifi-hotspot
     mugshot
     qbittorrent
     qdirstat
-    qtpass
     skippy-xd-2026.11.14_1
     thunar-archive-plugin
     thunar-media-tags-plugin
@@ -42,3 +41,19 @@
     xfce4-plugins
     xreader
     gnome-icon-theme-xfce
+
+# DEFAULTS / TOOLS
+    vlc
+    flameshot
+    rofi
+    xclip
+    xsel
+    xdotool
+    xkill
+    xcolor
+    wmctrl
+    xkblayout-state
+    onboard
+    redshift-gtk
+    xlibre-repo
+    mousepad

@@ -7,7 +7,6 @@
 # UTILITIES
     acpi
     brightnessctl
-    gwenview
     tesseract-ocr
     tesseract-ocr-eng
     tesseract-ocr-hye
@@ -15,12 +14,11 @@
     tesseract-ocr-script-Armenian
     usbutils
     util-linux
-    xterm
+    nare
 
 # REPOSITORIES
     blackhole-vl-repo
     sonicde-repo
-    xlibre-repo
 
 # GUI
     ark
@@ -33,4 +31,19 @@
     okular
     qbittorrent
     qdirstat
-    qtpass
+
+# DEFAULTS / TOOLS
+    vlc
+    deadbeef
+    rofi
+    xclip
+    xsel
+    xdotool
+    xkill
+    xcolor
+    wmctrl
+    xkblayout-state
+    onboard
+    redshift-gtk
+    xlibre-repo
+    kwrite

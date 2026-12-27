@@ -30,7 +30,6 @@
     tesseract-ocr-script-Armenian
     unzip
     xarchiver
-    xterm
     xz
     zellij
 
@@ -42,7 +41,6 @@
     docker-buildx
     flex
     gcc
-    lazydocker
     libtool
     m4
     make
@@ -67,7 +65,6 @@
     cortile
     dbeaver
     deadbeef
-    fluux-messenger-bin
     fsearch
     galculator-gtk3
     ghostwriter
@@ -86,7 +83,6 @@
     qbittorrent
     qdirstat
     qemu
-    qtpass
     thunar-archive-plugin
     thunar-media-tags-plugin
     thunar-shares-plugin
@@ -115,3 +111,19 @@
     lazy-fluent-grey
     lazy-nordic-icons
     lazy-squared-theme
+
+# DEFAULTS / TOOLS
+    vlc
+    flameshot
+    rofi
+    xclip
+    xsel
+    xdotool
+    xkill
+    xcolor
+    wmctrl
+    xkblayout-state
+    onboard
+    redshift-gtk
+    xlibre-repo
+    mousepad

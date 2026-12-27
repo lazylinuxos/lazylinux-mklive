@@ -71,18 +71,10 @@
     poppler
     preload
     ripgrep
-    rofi
     socklog-void
     wget
-    wmctrl
-    xclip
-    xcolor
     xdg-user-dirs
     xdg-user-dirs-gtk
-    xdotool
-    xkblayout-state
-    xkill
-    xsel
     yazi
     zbar
     zip
@@ -137,44 +129,35 @@
     smbclient
 
 # TEXT EDITORS
-    mousepad
+    neovim
     nano
 
 # REPOSITORIES
     void-repo-multilib
     void-repo-multilib-nonfree
     void-repo-nonfree
-    xlibre-repo
-    sonicde-repo
 
 # GUI
     dconf-editor
-    flameshot
     gimp
     halloy
     imagewriter
     inkscape
     octoxbps
-    onboard
     plymouth
-    redshift-gtk
     remmina
-    rio
     simple-scan
     syncthing
     syncthingtray
-    telegram-desktop
     thunderbird
     thunderbird-i18n-en-US
     thunderbird-i18n-hy-AM
     thunderbird-i18n-ru
     timeshift
-    vlc
 
 # LAZY REPO PACKAGES
     brave-origin-bin
     gram-bin
-    nare
     calamares
     yad
     distrobox
@@ -194,3 +177,10 @@
     zsh-history-substring-search
     zsh-syntax-highlighting
     zsh-theme-powerlevel10k
+
+# DEFAULTS / TOOLS
+    lazydocker
+    tmux
+    qView
+    qtpass
+    fluux-messenger-bin

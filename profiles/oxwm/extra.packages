@@ -42,7 +42,6 @@
     picom
     playerctl
     pulsemixer
-    qimgv
     qrencode
     qt5ct
     qt6ct
@@ -63,17 +62,15 @@
     xset
     xsettingsd
     xss-lock
-    xterm
     xvkbd
     ytsub
     zathura
     zathura-pdf-mupdf
 
 # REPOSITORIES
-    xlibre-repo
 
 # GUI
-    kitty
+    nare
     lightdm-gtk-greeter-settings
     Thunar
     thunar-archive-plugin
@@ -90,3 +87,19 @@
     posting
     superseedr
     termscp-bin
+
+# DEFAULTS / TOOLS
+    musinator
+    flameshot
+    rofi
+    xclip
+    xsel
+    xdotool
+    xkill
+    xcolor
+    wmctrl
+    xkblayout-state
+    onboard
+    redshift-gtk
+    xlibre-repo
+    mousepad
