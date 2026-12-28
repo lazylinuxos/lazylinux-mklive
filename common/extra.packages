@@ -136,6 +136,8 @@
     void-repo-multilib
     void-repo-multilib-nonfree
     void-repo-nonfree
+    sonicde-repo
+    xlibre-repo
 
 # GUI
     dconf-editor

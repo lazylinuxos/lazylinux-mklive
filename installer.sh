@@ -785,7 +785,11 @@ menu_useraccount() {
 
 set_useraccount() {
     [ -z "$USERACCOUNT_DONE" ] && return
-    chroot $TARGETDIR useradd -m -G "$(get_option USERGROUPS)" \
+    local _shell=
+    if [ -x "$TARGETDIR/usr/bin/zsh" ]; then
+        _shell="-s /usr/bin/zsh"
+    fi
+    chroot $TARGETDIR useradd -m -G "$(get_option USERGROUPS)" $_shell \
         -c "$(get_option USERNAME)" "$(get_option USERLOGIN)"
     echo "$(get_option USERLOGIN):$(get_option USERPASSWORD)" | \
         chroot $TARGETDIR chpasswd -c SHA512
