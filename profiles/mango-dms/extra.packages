@@ -1,0 +1,74 @@
+#BASE PKGS
+    acpi
+    alsa-tools
+    brightnessctl
+    ca-certificates
+    cmus
+    elogind
+    ethtool
+    inxi
+    libayatana-appindicator
+    libayatana-indicator
+    nerd-fonts-symbols-ttf
+    polkit
+    power-profiles-daemon
+    qt5-graphicaleffects
+    qt5-quickcontrols2
+    qt5ct
+    qt6-declarative
+    qt6-svg
+    qt6ct
+    usbutils
+    util-linux
+    xdg-desktop-portal
+    xdg-utils
+    xinit
+    xorg-server
+
+# PRINTER
+    cups-browsed
+
+# UTILITIES
+    btop
+    hddtemp
+    mupdf
+    nwg-look
+    smartmontools
+    udiskie
+    ufw
+    vsv
+    wl-clipboard
+    wlr-randr
+    xsettingsd
+    zathura
+    zathura-pdf-mupdf
+    zellij
+
+# FILE SYSTEM
+    dosfstools
+    e2fsprogs
+    kpmcore
+    libblkid
+    parted
+    xfsprogs
+
+# GUI
+    fsearch
+    galculator-gtk3
+    gparted
+    gufw
+    rio
+    qbittorrent
+    qdirstat
+
+# LAZY REPO PACKAGES
+    adw-gtk3-theme
+    bulletty
+    cliamp
+    termscp-bin
+    ytsub
+
+# DEFAULTS / TOOLS
+    deadbeef
+    vlc
+    dedit

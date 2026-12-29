@@ -45,7 +45,7 @@ MIRROR_DONE=
 
 TARGETDIR=/mnt/target
 LOG=/dev/tty8
-CONF_FILE=/tmp/.void-installer.conf
+CONF_FILE=/tmp/.lazy-installer.conf
 if [ ! -f $CONF_FILE ]; then
     touch -f $CONF_FILE
 fi
@@ -97,7 +97,7 @@ WIDGET_SIZE="10 70"
 DIALOG() {
     rm -f $ANSWER
     dialog --colors --keep-tite --no-shadow --no-mouse \
-        --backtitle "${BOLD}${WHITE}Void Linux installation -- https://www.voidlinux.org (@@MKLIVE_VERSION@@)${RESET}" \
+        --backtitle "${BOLD}${WHITE}LazyLinux installation -- https://www.voidlinux.org (@@MKLIVE_VERSION@@)${RESET}" \
         --cancel-label "Back" --aspect 20 "$@" 2>$ANSWER
     return $?
 }
@@ -105,7 +105,7 @@ DIALOG() {
 INFOBOX() {
     # Note: dialog --infobox and --keep-tite don't work together
     dialog --colors --no-shadow --no-mouse \
-        --backtitle "${BOLD}${WHITE}Void Linux installation -- https://www.voidlinux.org (@@MKLIVE_VERSION@@)${RESET}" \
+        --backtitle "${BOLD}${WHITE}LazyLinux installation -- https://www.voidlinux.org (@@MKLIVE_VERSION@@)${RESET}" \
         --title "${TITLE}" --aspect 20 --infobox "$@"
 }
 
@@ -167,6 +167,7 @@ iso639_language() {
     hr)  echo "Croatian" ;;
     hsb) echo "Upper Sorbian" ;;
     hu)  echo "Hungarian" ;;
+    hy)  echo "Armenian" ;;
     id)  echo "Indonesian" ;;
     is)  echo "Icelandic" ;;
     it)  echo "Italian" ;;
@@ -223,6 +224,7 @@ iso3166_country() {
     AD) echo "Andorra" ;;
     AE) echo "United Arab Emirates" ;;
     AL) echo "Albania" ;;
+    AM) echo "Armenia" ;;
     AR) echo "Argentina" ;;
     AT) echo "Austria" ;;
     AU) echo "Australia" ;;
@@ -500,6 +502,7 @@ menu_partitions() {
 
         DIALOG --title " Select the software for partitioning " \
             --menu "$MENULABEL" ${MENUSIZE} \
+            "gparted" "Graphical partitioner" \
             "cfdisk" "Easy to use" \
             "fdisk" "More advanced"
         if [ $? -eq 0 ]; then
@@ -782,7 +785,11 @@ menu_useraccount() {
 
 set_useraccount() {
     [ -z "$USERACCOUNT_DONE" ] && return
-    chroot $TARGETDIR useradd -m -G "$(get_option USERGROUPS)" \
+    local _shell=
+    if [ -x "$TARGETDIR/usr/bin/zsh" ]; then
+        _shell="-s /usr/bin/zsh"
+    fi
+    chroot $TARGETDIR useradd -m -G "$(get_option USERGROUPS)" $_shell \
         -c "$(get_option USERNAME)" "$(get_option USERLOGIN)"
     echo "$(get_option USERLOGIN):$(get_option USERPASSWORD)" | \
         chroot $TARGETDIR chpasswd -c SHA512
@@ -1246,7 +1253,7 @@ install_packages() {
         fi
     fi
 
-    _syspkg="base-system"
+    _syspkg="lazy-base-system"
 
     mkdir -p $TARGETDIR/var/db/xbps/keys $TARGETDIR/usr/share
     cp -a /usr/share/xbps.d $TARGETDIR/usr/share/
@@ -1266,7 +1273,7 @@ install_packages() {
     if [ $? -ne 0 ]; then
         DIE 1
     fi
-    xbps-reconfigure -r $TARGETDIR -f base-files >/dev/null 2>&1
+    xbps-reconfigure -r $TARGETDIR -f lazy-base-files >/dev/null 2>&1
     stdbuf -oL chroot $TARGETDIR xbps-reconfigure -a 2>&1 | \
         DIALOG --title "Configuring base system packages..." --programbox 24 80
     if [ $? -ne 0 ]; then
@@ -1372,7 +1379,7 @@ Root partition not empty! Aborting..." ${MSGBOXSIZE}
         . /etc/default/live.conf
         rm -f $TARGETDIR/etc/motd
         rm -f $TARGETDIR/etc/issue
-        rm -f $TARGETDIR/usr/sbin/void-installer
+        rm -f $TARGETDIR/usr/sbin/lazy-installer
         # Remove modified sddm.conf to let sddm use the defaults.
         rm -f $TARGETDIR/etc/sddm.conf
         # Remove live user.
@@ -1431,6 +1438,11 @@ Root partition not empty! Aborting..." ${MSGBOXSIZE}
     cp $TARGETDIR/etc/skel/.[bix]* $TARGETDIR/root
 
     NETWORK_DONE="$(get_option NETWORK)"
+    # Enable plymouth
+    if [ -x $TARGETDIR/usr/bin/plymouth-set-default-theme ]; then
+        chroot $TARGETDIR plymouth-set-default-theme -R lazylinux-logo >>$LOG 2>&1
+    fi
+
     # network settings for target
     if [ -n "$NETWORK_DONE" ]; then
         local net="$(get_option NETWORK)"
@@ -1448,7 +1460,7 @@ Root partition not empty! Aborting..." ${MSGBOXSIZE}
         elif [ -n "$_dev" -a "$_type" = "static" ]; then
             # static IP through dhcpcd.
             mv $TARGETDIR/etc/dhcpcd.conf $TARGETDIR/etc/dhcpcd.conf.orig
-            echo "# Static IP configuration set by the void-installer for $_dev." \
+            echo "# Static IP configuration set by the lazy-installer for $_dev." \
                 >$TARGETDIR/etc/dhcpcd.conf
             echo "interface $_dev" >>$TARGETDIR/etc/dhcpcd.conf
             echo "static ip_address=$_ip" >>$TARGETDIR/etc/dhcpcd.conf
@@ -1493,7 +1505,7 @@ Root partition not empty! Aborting..." ${MSGBOXSIZE}
     umount_filesystems
 
     # installed successfully.
-    DIALOG --yesno "${BOLD}Void Linux has been installed successfully!${RESET}\n
+    DIALOG --yesno "${BOLD}LazyLinux has been installed successfully!${RESET}\n
 Do you want to reboot the system?" ${YESNOSIZE}
     if [ $? -eq 0 ]; then
         shutdown -r now
@@ -1537,7 +1549,7 @@ menu() {
         AFTER_HOSTNAME="Timezone"
         DIALOG --default-item $DEFITEM \
             --extra-button --extra-label "Settings" \
-            --title " Void Linux installation menu " \
+            --title " LazyLinux installation menu " \
             --menu "$MENULABEL" 10 70 0 \
             "Keyboard" "Set system keyboard" \
             "Network" "Set up the network" \
@@ -1556,7 +1568,7 @@ menu() {
         AFTER_HOSTNAME="Locale"
         DIALOG --default-item $DEFITEM \
             --extra-button --extra-label "Settings" \
-            --title " Void Linux installation menu " \
+            --title " LazyLinux installation menu " \
             --menu "$MENULABEL" 10 70 0 \
             "Keyboard" "Set system keyboard" \
             "Network" "Set up the network" \
@@ -1610,7 +1622,7 @@ if ! command -v dialog >/dev/null; then
 fi
 
 if [ "$(id -u)" != "0" ]; then
-   echo "void-installer must run as root" 1>&2
+   echo "lazy-installer must run as root" 1>&2
    exit 1
 fi
 
@@ -1618,7 +1630,7 @@ fi
 # main()
 #
 DIALOG --title "${BOLD}${RED} Enter the void ... ${RESET}" --msgbox "\n
-Welcome to the Void Linux installation. A simple and minimal \
+Welcome to the LazyLinux installation. A simple and minimal \
 Linux distribution made from scratch and built from the source package tree \
 available for XBPS, a new alternative binary package system.\n\n
 The installation should be pretty straightforward. If you are in trouble \

@@ -10,23 +10,26 @@ IMAGES="base"
 TRIPLET=
 REPO=
 DATE=$(date -u +%Y%m%d)
+PACKAGE_FILES=()
 
 usage() {
 	cat <<-EOH
 	Usage: $PROGNAME [options ...] [-- mklive options ...]
 
 	Wrapper script around mklive.sh for several standard flavors of live images.
-	Adds void-installer and other helpful utilities to the generated images.
+	Adds lazy-installer and other helpful utilities to the generated images.
 
 	OPTIONS
-	 -a <arch>     Set architecture (or platform) in the image
-	 -b <variant>  One of base, enlightenment, xfce, mate, cinnamon, gnome, kde,
-	               lxde, lxqt, or xfce-wayland (default: base). May be specified multiple times
-	               to build multiple variants
+	 -a <arch>     Set XBPS_ARCH in the image
+	 -b <variant>  One of base, enlightenment, xfce, xfce-wayland, mate, cinnamon,
+	               gnome, kde, lxde, lxqt, sonicde, skarwm-anush, oxwm, mango-dms,
+	               or umbriel-noctalia (default: base). May be specified multiple times
 	 -d <date>     Override the datestamp on the generated image (YYYYMMDD format)
 	 -t <arch-date-variant>
 	               Equivalent to setting -a, -b, and -d
 	 -r <repo>     Use this XBPS repository. May be specified multiple times
+	 -P <file>     Install packages listed in this file. May be specified multiple times
+	               (default: common/extra.packages)
 	 -h            Show this help and exit
 	 -V            Show version and exit
 
@@ -35,11 +38,12 @@ usage() {
 	EOH
 }
 
-while getopts "a:b:d:t:hr:V" opt; do
+while getopts "a:b:d:t:hr:P:V" opt; do
 case $opt in
     a) ARCH="$OPTARG";;
     b) IMAGES="$OPTARG";;
     d) DATE="$OPTARG";;
+    P) PACKAGE_FILES+=("$OPTARG");;
     r) REPO="-r $OPTARG $REPO";;
     t) TRIPLET="$OPTARG";;
     V) version; exit 0;;
@@ -48,6 +52,10 @@ case $opt in
 esac
 done
 shift $((OPTIND - 1))
+
+if [ "${#PACKAGE_FILES[@]}" -eq 0 ]; then
+    PACKAGE_FILES=(common/extra.packages)
+fi
 
 INCLUDEDIR=$(mktemp -d)
 trap "cleanup" INT TERM
@@ -61,7 +69,7 @@ include_installer() {
         MKLIVE_VERSION="$(PROGNAME='' version)"
         installer=$(mktemp)
         sed "s/@@MKLIVE_VERSION@@/${MKLIVE_VERSION}/" installer.sh > "$installer"
-        install -Dm755 "$installer" "$INCLUDEDIR"/usr/bin/void-installer
+        install -Dm755 "$installer" "$INCLUDEDIR"/usr/bin/lazy-installer
         rm "$installer"
     else
         echo installer.sh not found >&2
@@ -70,7 +78,7 @@ include_installer() {
 }
 
 setup_pipewire() {
-    PKGS="$PKGS pipewire alsa-pipewire"
+    PKGS="$PKGS pipewire alsa-pipewire wireplumber"
     case "$ARCH" in
         asahi*)
             PKGS="$PKGS asahi-audio"
@@ -90,7 +98,7 @@ setup_pipewire() {
 build_variant() {
     variant="$1"
     shift
-    IMG=void-live-${ARCH}-${DATE}-${variant}.iso
+    #IMG=lazylinux-live-${ARCH}-${DATE}-${variant}.iso
 
     # el-cheapo installer is unsupported on arm because arm doesn't install a kernel by default
     # and to work around that would add too much complexity to it
@@ -98,10 +106,11 @@ build_variant() {
     WANT_INSTALLER=no
     case "$ARCH" in
         x86_64*|i686*)
-            GRUB_PKGS="grub-i386-efi grub-x86_64-efi"
+            GRUB_PKGS="lazy-grub-i386-efi lazy-grub-x86_64-efi"
             GFX_PKGS="xorg-video-drivers xf86-video-intel"
             GFX_WL_PKGS="mesa-dri"
             WANT_INSTALLER=yes
+            KERNEL_PKG="linux-mainline"
             TARGET_ARCH="$ARCH"
             ;;
         aarch64*)
@@ -127,8 +136,10 @@ build_variant() {
     PKGS="dialog cryptsetup lvm2 mdadm void-docs-browse xtools-minimal xmirror chrony tmux $A11Y_PKGS $GRUB_PKGS"
     FONTS="font-misc-misc terminus-font dejavu-fonts-ttf"
     WAYLAND_PKGS="$GFX_WL_PKGS $FONTS orca"
-    XORG_PKGS="$GFX_PKGS $FONTS xorg-minimal xorg-input-drivers setxkbmap xauth orca"
-    SERVICES="sshd chronyd"
+    XORG_PKGS="xlibre setxkbmap xauth font-misc-misc terminus-font dejavu-fonts-ttf noto-fonts-emoji noto-fonts-ttf alsa-utils alsa-ucm-conf sof-firmware orca"
+    CUSTOM_PKGS="$(grep -h '^[^#].' "${PACKAGE_FILES[@]}")"
+    PKGS_TO_IGNORE="parole"
+    SERVICES="sshd chronyd podman tlp cupsd bluetoothd cronie snooze-daily socklog-unix nanoklogd preload nix-daemon smbd"
 
     LIGHTDM_SESSION=''
 
@@ -137,47 +148,74 @@ build_variant() {
             SERVICES="$SERVICES dhcpcd wpa_supplicant acpid"
         ;;
         enlightenment)
-            PKGS="$PKGS $XORG_PKGS lightdm lightdm-gtk-greeter enlightenment terminology udisks2 firefox"
+            PKGS="$PKGS $XORG_PKGS lightdm lightdm-gtk-greeter enlightenment terminology udisks2"
             SERVICES="$SERVICES acpid dhcpcd wpa_supplicant lightdm dbus polkitd"
             LIGHTDM_SESSION=enlightenment
         ;;
-        xfce*)
-            PKGS="$PKGS $XORG_PKGS lightdm lightdm-gtk-greeter xfce4 gnome-themes-standard gnome-keyring network-manager-applet gvfs-afc gvfs-mtp gvfs-smb udisks2 firefox xfce4-pulseaudio-plugin"
+        xfce)
+            PKGS="$PKGS lazy-xfce"
+            SERVICES="$SERVICES dbus lightdm NetworkManager polkitd"
+            LIGHTDM_SESSION=xfce         
+        ;;
+        xfce-personal)
+            PKGS="$PKGS $XORG_PKGS lightdm lightdm-gtk-greeter xfce4 gnome-themes-standard gnome-keyring network-manager-applet gvfs-afc gvfs-mtp gvfs-smb udisks2 xfce4-pulseaudio-plugin"
             SERVICES="$SERVICES dbus lightdm NetworkManager polkitd"
             LIGHTDM_SESSION=xfce
-
-            if [ "$variant" == "xfce-wayland" ]; then
-                PKGS="$PKGS $WAYLAND_PKGS labwc"
-                LIGHTDM_SESSION="xfce-wayland"
-            fi
+        ;;
+        xfce-wayland)
+            PKGS="$PKGS $XORG_PKGS $WAYLAND_PKGS lightdm lightdm-gtk-greeter xfce4 gnome-themes-standard gnome-keyring network-manager-applet gvfs-afc gvfs-mtp gvfs-smb udisks2 xfce4-pulseaudio-plugin labwc"
+            SERVICES="$SERVICES dbus lightdm NetworkManager polkitd"
+            LIGHTDM_SESSION=xfce-wayland
         ;;
         mate)
-            PKGS="$PKGS $XORG_PKGS lightdm lightdm-gtk-greeter mate mate-extra gnome-keyring network-manager-applet gvfs-afc gvfs-mtp gvfs-smb udisks2 firefox"
+            PKGS="$PKGS $XORG_PKGS lightdm lightdm-gtk-greeter mate mate-extra gnome-keyring network-manager-applet gvfs-afc gvfs-mtp gvfs-smb udisks2"
             SERVICES="$SERVICES dbus lightdm NetworkManager polkitd"
             LIGHTDM_SESSION=mate
         ;;
         cinnamon)
-            PKGS="$PKGS $XORG_PKGS lightdm lightdm-gtk-greeter cinnamon gnome-keyring colord gnome-terminal gvfs-afc gvfs-mtp gvfs-smb udisks2 firefox"
+            PKGS="$PKGS $XORG_PKGS lightdm lightdm-gtk-greeter cinnamon gnome-keyring colord gnome-terminal gvfs-afc gvfs-mtp gvfs-smb udisks2"
             SERVICES="$SERVICES dbus lightdm NetworkManager polkitd"
             LIGHTDM_SESSION=cinnamon
         ;;
         gnome)
-            PKGS="$PKGS $XORG_PKGS gnome firefox"
+            PKGS="$PKGS $XORG_PKGS gnome"
             SERVICES="$SERVICES dbus gdm NetworkManager polkitd"
         ;;
         kde)
-            PKGS="$PKGS $XORG_PKGS kde5 konsole firefox dolphin NetworkManager"
+            PKGS="$PKGS $XORG_PKGS kde5 konsole dolphin NetworkManager"
             SERVICES="$SERVICES dbus NetworkManager sddm"
         ;;
         lxde)
-            PKGS="$PKGS $XORG_PKGS lxde lightdm lightdm-gtk-greeter gvfs-afc gvfs-mtp gvfs-smb udisks2 firefox"
+            PKGS="$PKGS $XORG_PKGS lxde lightdm lightdm-gtk-greeter gvfs-afc gvfs-mtp gvfs-smb udisks2"
             SERVICES="$SERVICES acpid dbus dhcpcd wpa_supplicant lightdm polkitd"
             LIGHTDM_SESSION=LXDE
         ;;
         lxqt)
-            PKGS="$PKGS $XORG_PKGS lxqt sddm gvfs-afc gvfs-mtp gvfs-smb udisks2 firefox"
+            PKGS="$PKGS $XORG_PKGS lxqt sddm gvfs-afc gvfs-mtp gvfs-smb udisks2"
             SERVICES="$SERVICES dbus dhcpcd wpa_supplicant sddm polkitd"
         ;;
+        sonicde)
+            PKGS="$PKGS lazy-sonicde"
+            SERVICES="$SERVICES dbus elogind sddm NetworkManager polkitd power-profiles-daemon"
+        ;;
+        skarwm-anush)
+            PKGS="$PKGS lazy-skarwm-anush"
+            SERVICES="$SERVICES acpid dbus elogind lightdm NetworkManager polkitd power-profiles-daemon"
+            LIGHTDM_SESSION=skarwm
+        ;;
+        oxwm)
+            PKGS="$PKGS lazy-oxwm"
+            SERVICES="$SERVICES acpid dbus elogind lightdm NetworkManager polkitd power-profiles-daemon"
+            LIGHTDM_SESSION=oxwm
+        ;;
+        mango-dms)
+            PKGS="$PKGS lazy-mango-dms"
+            SERVICES="$SERVICES dbus elogind greetd NetworkManager polkitd power-profiles-daemon"
+        ;;
+        umbriel-noctalia)
+            PKGS="$PKGS lazy-umbriel-noctalia"
+            SERVICES="$SERVICES dbus elogind greetd NetworkManager polkitd power-profiles-daemon"
+            ;;
         *)
             >&2 echo "Unknown variant $variant"
             exit 1
@@ -198,16 +236,20 @@ EOF
         include_installer
     else
         mkdir -p "$INCLUDEDIR"/usr/bin
-        printf "#!/bin/sh\necho 'void-installer is not supported on this live image'\n" > "$INCLUDEDIR"/usr/bin/void-installer
-        chmod 755 "$INCLUDEDIR"/usr/bin/void-installer
+        printf "#!/bin/sh\necho 'lazy-installer is not supported on this live image'\n" > "$INCLUDEDIR"/usr/bin/lazy-installer
+        chmod 755 "$INCLUDEDIR"/usr/bin/lazy-installer
     fi
 
-    if [ "$variant" != base ]; then
-        setup_pipewire
+    setup_pipewire
+
+    INSTALL_PAYLOAD_ARGS=()
+    if [ "$variant" = xfce ] && [ "$WANT_INSTALLER" = yes ]; then
+        INSTALL_PAYLOAD_ARGS=(-N installer/catalogs/packages.tsv)
     fi
 
-    ./mklive.sh -a "$TARGET_ARCH" -o "$IMG" -p "$PKGS" -S "$SERVICES" -I "$INCLUDEDIR" \
-        ${KERNEL_PKG:+-v $KERNEL_PKG} ${REPO} "$@"
+    # -o "$IMG"
+    ./mklive.sh -a "$TARGET_ARCH" -T "LazyLinux" -p "$PKGS $CUSTOM_PKGS" -S "$SERVICES" -I "$INCLUDEDIR" -g "$PKGS_TO_IGNORE" \
+        "${INSTALL_PAYLOAD_ARGS[@]}" ${KERNEL_PKG:+-v $KERNEL_PKG} ${REPO} "$@"
 
 	cleanup
 }

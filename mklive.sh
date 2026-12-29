@@ -28,8 +28,8 @@ umask 022
 
 . ./lib.sh
 
-REQUIRED_PKGS=(base-files libgcc dash coreutils sed tar gawk squashfs-tools xorriso)
-TARGET_PKGS=(base-files)
+REQUIRED_PKGS=(lazy-base-files libgcc dash coreutils sed tar gawk squashfs-tools xorriso)
+TARGET_PKGS=(lazy-base-files)
 INITRAMFS_PKGS=(binutils xz device-mapper dhclient dracut-network openresolv)
 PACKAGE_LIST=(jq)
 IGNORE_PKGS=()
@@ -56,7 +56,7 @@ mount_pseudofs() {
 
 umount_pseudofs() {
 	for f in sys dev proc; do
-		if [ -d "$ROOTFS/$f" ] && ! umount -R -f "$ROOTFS/$f"; then
+		if [ -d "$ROOTFS/$f" ] && ! umount -R -l "$ROOTFS/$f"; then
 			info_msg "ERROR: failed to unmount $ROOTFS/$f/"
 			return 1
 		fi
@@ -81,7 +81,7 @@ usage() {
 
 	OPTIONS
 	 -a <arch>          Set XBPS_ARCH in the ISO image
-	 -b <system-pkg>    Set an alternative base package (default: base-system)
+	 -b <system-pkg>    Set an alternative base package (default: lazy-base-system)
 	 -r <repo>          Use this XBPS repository. May be specified multiple times
 	 -c <cachedir>      Use this XBPS cache directory (default: ./xbps-cachedir-<arch>)
 	 -H <host_cachedir> Use this Host XBPS cache directory (default: ./xbps-cachedir-<host_arch>)
@@ -94,6 +94,7 @@ usage() {
 	 -p "<pkg> ..."     Install additional packages in the ISO image
 	 -g "<pkg> ..."     Ignore packages when building the ISO image
 	 -I <includedir>    Include directory structure under given path in the ROOTFS
+	 -N <catalog>       Embed a neutral Calamares target from the package catalog
 	 -S "<service> ..." Enable services in the ISO image
 	 -e <shell>         Default shell of the root user (must be absolute path).
 	                    Set the live.shell kernel argument to change the default shell of anon.
@@ -160,8 +161,8 @@ install_packages() {
         ${XBPS_REPOSITORY} -c "$XBPS_CACHEDIR" -y "${PACKAGE_LIST[@]}" "${INITRAMFS_PKGS[@]}"
     [ $? -ne 0 ] && die "Failed to install ${PACKAGE_LIST[*]} ${INITRAMFS_PKGS[*]}"
 
-    xbps-reconfigure -r "$ROOTFS" -f base-files >/dev/null 2>&1
-    chroot "$ROOTFS" env -i xbps-reconfigure -f base-files
+    xbps-reconfigure -r "$ROOTFS" -f lazy-base-files >/dev/null 2>&1
+    chroot "$ROOTFS" env -i xbps-reconfigure -f lazy-base-files
 
     # Enable choosen UTF-8 locale and generate it into the target rootfs.
     if [ -f "$ROOTFS"/etc/default/libc-locales ]; then
@@ -210,8 +211,99 @@ change_shell() {
 copy_include_directories() {
     for includedir in "${INCLUDE_DIRS[@]}"; do
         info_msg "=> copying include directory '$includedir' ..."
-        find "$includedir" -mindepth 1 -maxdepth 1 -exec cp -rfpPv {} "$ROOTFS"/ \;
+        find "$includedir" -mindepth 1 -maxdepth 1 ! -name extra.packages -exec cp -rfpPv {} "$ROOTFS"/ \;
     done
+}
+
+validate_install_payload() {
+    local payload_root=$1 required forbidden
+
+    for required in \
+        etc/runit \
+        etc/ssl/certs/ca-certificates.crt \
+        sbin/runit \
+        usr/bin/NetworkManager \
+        usr/bin/xbps-install; do
+        if [ ! -e "$payload_root/$required" ]; then
+            echo "install payload is missing $required" >&2
+            return 1
+        fi
+    done
+
+    for forbidden in \
+        home/anon \
+        usr/bin/calamares \
+        usr/bin/lazy-calamares \
+        usr/lib/calamares \
+        usr/share/applications/calamares.desktop \
+        usr/bin/xfce4-session \
+        usr/sbin/lightdm \
+        usr/bin/sddm; do
+        if [ -e "$payload_root/$forbidden" ]; then
+            echo "install payload contains $forbidden" >&2
+            return 1
+        fi
+    done
+
+    if find "$payload_root/boot" -maxdepth 1 -type f -name 'vmlinuz*' -print -quit 2>/dev/null | grep -q .; then
+        echo "install payload contains a kernel" >&2
+        return 1
+    fi
+}
+
+build_install_payload() {
+    local payload_root=$BUILDDIR/install-root
+    local payload_image=$IMAGEDIR/LiveOS/installer-rootfs.squashfs
+    local bootstrap_manifest
+    local -a bootstrap_packages payload_packages
+
+    if [ ! -f "$INSTALL_PAYLOAD_CATALOG" ]; then
+        die "Install payload catalog not found: $INSTALL_PAYLOAD_CATALOG"
+    fi
+
+    bootstrap_manifest=$(dirname "$INSTALL_PAYLOAD_CATALOG")/neutral-base.packages
+    if [ ! -f "$bootstrap_manifest" ]; then
+        die "Install payload bootstrap manifest not found: $bootstrap_manifest"
+    fi
+
+    mapfile -t bootstrap_packages < <(awk 'NF && $1 !~ /^#/ { print $1 }' "$bootstrap_manifest")
+    mapfile -t payload_packages < <(
+        awk -F '\t' '$2 == "base" { print $1 }' "$INSTALL_PAYLOAD_CATALOG"
+    )
+    if [ "${#bootstrap_packages[@]}" -eq 0 ]; then
+        die "Install payload bootstrap manifest contains no packages"
+    fi
+    if [ "${#payload_packages[@]}" -eq 0 ]; then
+        die "Install payload catalog contains no base packages"
+    fi
+
+    mkdir -p "$payload_root"
+    copy_void_keys "$payload_root"
+    XBPS_ARCH=$TARGET_ARCH "$XBPS_INSTALL_CMD" -r "$payload_root" \
+        ${XBPS_REPOSITORY} -c "$XBPS_CACHEDIR" -Sy \
+        "${bootstrap_packages[@]}" "${payload_packages[@]}" || \
+        die "Failed to install the neutral payload"
+
+    cp -a common/. "$payload_root"/
+    rm -rf \
+        "$payload_root/etc/calamares" \
+        "$payload_root/etc/skel/Desktop/calamares.desktop" \
+        "$payload_root/extra.packages" \
+        "$payload_root/home/anon" \
+        "$payload_root/usr/bin/lazy-calamares" \
+        "$payload_root/usr/bin/lazy-installer" \
+        "$payload_root/usr/sbin/lazy-installer" \
+        "$payload_root/usr/share/applications/calamares.desktop" \
+        "$payload_root/usr/lib/calamares"
+
+    validate_install_payload "$payload_root" || die "Invalid neutral install payload"
+
+    mkdir -p "$(dirname "$payload_image")"
+    "$VOIDHOSTDIR/usr/bin/mksquashfs" "$payload_root" "$payload_image" \
+        -noappend -comp "$SQUASHFS_COMPRESSION" || \
+        die "Failed to create neutral install payload"
+    chmod 444 "$payload_image"
+    rm -rf "$payload_root"
 }
 
 generate_initramfs() {
@@ -219,6 +311,12 @@ generate_initramfs() {
 
     copy_dracut_files "$ROOTFS"
     copy_autoinstaller_files "$ROOTFS"
+
+    # Enable plymouth
+    if [ -x "$ROOTFS/usr/bin/plymouth-set-default-theme" ]; then
+        chroot "$ROOTFS" plymouth-set-default-theme -R lazylinux-logo
+    fi
+
     chroot "$ROOTFS" env -i PATH="/usr/local/bin:/usr/local/sbin:/usr/bin:/usr/sbin:/bin:/sbin" \
         /usr/bin/dracut -N --"${INITRAMFS_COMPRESSION}" \
         --add-drivers "ahci" --force-add "vmklive autoinstaller" --omit systemd "/boot/initrd" $KERNELVERSION
@@ -282,7 +380,7 @@ generate_isolinux_boot() {
 generate_grub_efi_boot() {
     cp -f grub/grub.cfg "$GRUB_DIR"
     cp -f "${SPLASH_IMAGE}" "$ISOLINUX_DIR"
-    cp -f grub/grub_void.cfg.pre "$GRUB_DIR"/grub_void.cfg
+    cp -f grub/grub_lazylinux.cfg.pre "$GRUB_DIR"/grub_lazylinux.cfg
 
     case "$TARGET_ARCH" in
         i686*|x86_64*) KERNEL_IMG=vmlinuz; WANT_MEMTEST=yes ;;
@@ -291,19 +389,19 @@ generate_grub_efi_boot() {
 
     write_entry() {
         local entrytitle="$1" id="$2" cmdline="$3" dtb="$4" hotkey="$5"
-        cat << EOF >> "$GRUB_DIR"/grub_void.cfg
+        cat << EOF >> "$GRUB_DIR"/grub_lazylinux.cfg
 menuentry "${entrytitle}" --id "${id}" ${hotkey:+--hotkey $hotkey} {
     set gfxpayload="keep"
-    linux (\${voidlive})/boot/${KERNEL_IMG} \\
-        root=live:CDLABEL=VOID_LIVE ro init=/sbin/init \\
+    linux (\${lazylinuxlive})/boot/${KERNEL_IMG} \\
+        root=live:CDLABEL=LazyLinux_LIVE ro init=/sbin/init \\
         rd.luks=0 rd.md=0 rd.dm=0 loglevel=4 gpt add_efi_memmap \\
         vconsole.unicode=1 vconsole.keymap=${KEYMAP} locale.LANG=${LOCALE} ${cmdline}
-    initrd (\${voidlive})/boot/initrd
+    initrd (\${lazylinuxlive})/boot/initrd
 EOF
         if [ -n "${dtb}" ]; then
-            printf '    devicetree (${voidlive})/boot/dtbs/%s\n' "${dtb}" >> "$GRUB_DIR"/grub_void.cfg
+            printf '    devicetree (${lazylinuxlive})/boot/dtbs/%s\n' "${dtb}" >> "$GRUB_DIR"/grub_lazylinux.cfg
         fi
-        printf '}\n' >> "$GRUB_DIR"/grub_void.cfg
+        printf '}\n' >> "$GRUB_DIR"/grub_lazylinux.cfg
     }
 
     write_entries() {
@@ -338,29 +436,29 @@ EOF
             fi
 
             printf 'submenu "%s" --id platform-%s {\n' \
-                "${BOOT_TITLE} for ${PLATFORM_NAME:-$platform} >" "${platform}" >> "$GRUB_DIR"/grub_void.cfg
+                "${BOOT_TITLE} for ${PLATFORM_NAME:-$platform} >" "${platform}" >> "$GRUB_DIR"/grub_lazylinux.cfg
             write_entries "for ${PLATFORM_NAME:-$platform} " "-$platform" "$PLATFORM_CMDLINE" "${PLATFORM_DTB}"
-            printf '}\n' >> "$GRUB_DIR"/grub_void.cfg
+            printf '}\n' >> "$GRUB_DIR"/grub_lazylinux.cfg
         )
     done
 
     if [ "$WANT_MEMTEST" = yes ]; then
-        cat << 'EOF' >> "$GRUB_DIR"/grub_void.cfg
+        cat << 'EOF' >> "$GRUB_DIR"/grub_lazylinux.cfg
     if [ "${grub_platform}" == "efi" ]; then
         menuentry "Run Memtest86+ (RAM test)" --id memtest {
             set gfxpayload="keep"
-            linux (${voidlive})/boot/memtest.efi
+            linux (${lazylinuxlive})/boot/memtest.efi
         }
     else
         menuentry "Run Memtest86+ (RAM test)" --id memtest {
             set gfxpayload="keep"
-            linux (${voidlive})/boot/memtest.bin
+            linux (${lazylinuxlive})/boot/memtest.bin
         }
     fi
 EOF
     fi
 
-    cat << 'EOF' >> "$GRUB_DIR"/grub_void.cfg
+    cat << 'EOF' >> "$GRUB_DIR"/grub_lazylinux.cfg
 if [ "${grub_platform}" == "efi" ]; then
     menuentry 'UEFI Firmware Settings' --hotkey f --id uefifw {
         fwsetup
@@ -377,9 +475,9 @@ menuentry "System shutdown" --hotkey p --id poweroff {
     halt
 }
 EOF
-    cat grub/grub_void.cfg.post >> "$GRUB_DIR"/grub_void.cfg
+    cat grub/grub_lazylinux.cfg.post >> "$GRUB_DIR"/grub_lazylinux.cfg
 
-    sed -i -e "s|@@SPLASHIMAGE@@|$(basename "${SPLASH_IMAGE}")|" "$GRUB_DIR"/grub_void.cfg
+    sed -i -e "s|@@SPLASHIMAGE@@|$(basename "${SPLASH_IMAGE}")|" "$GRUB_DIR"/grub_lazylinux.cfg
 
     mkdir -p "$GRUB_DIR"/fonts
 
@@ -460,7 +558,7 @@ generate_iso_image() {
     XORRISO_ARGS=(
         -iso-level 3 -rock -joliet -joliet-long -max-iso9660-filenames -omit-period
         -omit-version-number -relaxed-filenames -allow-lowercase
-        -volid VOID_LIVE
+        -volid LazyLinux_LIVE
     )
 
     if [ "$IMAGE_TYPE" = hybrid ]; then
@@ -502,7 +600,7 @@ generate_iso_image() {
 #
 # main()
 #
-while getopts "a:b:r:H:c:C:T:Kk:l:i:I:S:e:s:o:p:g:v:P:x:Vh" opt; do
+while getopts "a:b:r:H:c:C:T:Kk:l:i:I:N:S:e:s:o:p:g:v:P:x:Vh" opt; do
 	case $opt in
 		a) TARGET_ARCH="$OPTARG";;
 		b) BASE_SYSTEM_PKG="$OPTARG";;
@@ -515,6 +613,7 @@ while getopts "a:b:r:H:c:C:T:Kk:l:i:I:S:e:s:o:p:g:v:P:x:Vh" opt; do
 		l) LOCALE="$OPTARG";;
 		i) INITRAMFS_COMPRESSION="$OPTARG";;
 		I) INCLUDE_DIRS+=("$OPTARG");;
+		N) INSTALL_PAYLOAD_CATALOG="$OPTARG";;
 		S) SERVICE_LIST="$SERVICE_LIST $OPTARG";;
 		e) ROOT_SHELL="$OPTARG";;
 		s) SQUASHFS_COMPRESSION="$OPTARG";;
@@ -531,10 +630,11 @@ while getopts "a:b:r:H:c:C:T:Kk:l:i:I:S:e:s:o:p:g:v:P:x:Vh" opt; do
 	esac
 done
 shift $((OPTIND - 1))
-XBPS_REPOSITORY="$XBPS_REPOSITORY --repository=https://repo-default.voidlinux.org/current --repository=https://repo-default.voidlinux.org/current/musl --repository=https://repo-default.voidlinux.org/current/aarch64"
+
+XBPS_REPOSITORY="$XBPS_REPOSITORY --repository=https://github.com/lazylinuxos/lazy-repo/releases/latest/download --repository=https://repo-default.voidlinux.org/current --repository=https://repo-default.voidlinux.org/current/musl --repository=https://repo-default.voidlinux.org/current/aarch64"
 
 # Configure dracut to use overlayfs for the writable overlay.
-BOOT_CMDLINE="$BOOT_CMDLINE rd.overlayfs=1 "
+BOOT_CMDLINE="$BOOT_CMDLINE rd.overlay=1 "
 
 HOST_ARCH=$(xbps-uhelper arch)
 
@@ -546,8 +646,8 @@ HOST_ARCH=$(xbps-uhelper arch)
 : ${LOCALE:=en_US.UTF-8}
 : ${INITRAMFS_COMPRESSION:=xz}
 : ${SQUASHFS_COMPRESSION:=xz}
-: ${BASE_SYSTEM_PKG:=base-system}
-: ${BOOT_TITLE:="Void Linux"}
+: ${BASE_SYSTEM_PKG:=lazy-base-system}
+: ${BOOT_TITLE:="LazyLinux"}
 : ${LINUX_VERSION:=linux}
 
 XBPS_TARGET_ARCH="$TARGET_ARCH" register_binfmt
@@ -607,6 +707,7 @@ STEP_COUNT=10
 [ "${#IGNORE_PKGS[@]}" -gt 0 ] && STEP_COUNT=$((STEP_COUNT+1))
 [ -n "$ROOT_SHELL" ] && STEP_COUNT=$((STEP_COUNT+1))
 [ -n "$POSTSETUP_SCRIPT" ] && STEP_COUNT=$((STEP_COUNT+1))
+[ -n "$INSTALL_PAYLOAD_CATALOG" ] && STEP_COUNT=$((STEP_COUNT+1))
 
 : ${SYSLINUX_DATADIR:="$VOIDTARGETDIR"/usr/lib/syslinux}
 : ${GRUB_DATADIR:="$VOIDTARGETDIR"/usr/share/grub}
@@ -641,6 +742,14 @@ case "$LINUX_VERSION" in
         PACKAGE_LIST+=("$LINUX_VERSION")
         LINUX_VERSION="$(XBPS_ARCH=$TARGET_ARCH $XBPS_QUERY_CMD -r "$ROOTFS" ${XBPS_REPOSITORY:=-R} -x "$LINUX_VERSION" | grep 'linux[0-9._]\+')"
         ;;
+    linux6.18-cachyos)
+        IGNORE_PKGS+=(linux)
+        PACKAGE_LIST+=(linux6.18-cachyos linux-base)
+        ;;
+    linux6.12-cachyos)
+        IGNORE_PKGS+=(linux)
+        PACKAGE_LIST+=(linux6.12-cachyos linux-base)
+        ;;
     linux-asahi)
         IGNORE_PKGS+=(linux)
         PACKAGE_LIST+=(linux-asahi linux-base)
@@ -662,11 +771,15 @@ if [ "$LINUX_VERSION" = linux-asahi ]; then
     KERNELVERSION="${KERNELVERSION%%_*}-asahi_${KERNELVERSION##*_}"
 fi
 
+if [[ "$LINUX_VERSION" == *-cachyos* ]]; then
+    KERNELVERSION="${KERNELVERSION%%_*}-cachyos_${KERNELVERSION##*_}"
+fi
+
 if [ "$?" -ne "0" ]; then
     die "Failed to find kernel package version"
 fi
 
-: ${OUTPUT_FILE="void-live-${TARGET_ARCH}-${KERNELVERSION}-$(date -u +%Y%m%d).iso"}
+: ${OUTPUT_FILE="lazylinux-live-${TARGET_ARCH}-$(date -u +%Y%m%d)-xfce.iso"}
 
 print_step "Installing software to generate the image: ${REQUIRED_PKGS[*]} ..."
 install_prereqs "${REQUIRED_PKGS[@]}"
@@ -698,6 +811,11 @@ fi
 if [ "${#INCLUDE_DIRS[@]}" -gt 0 ];then
     print_step "Copying directory structures into the rootfs ..."
     copy_include_directories
+fi
+
+if [ -n "$INSTALL_PAYLOAD_CATALOG" ]; then
+    print_step "Building neutral installation payload ..."
+    build_install_payload
 fi
 
 if [ -n "$POSTSETUP_SCRIPT" ]; then

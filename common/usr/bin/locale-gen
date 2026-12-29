@@ -1,0 +1,3 @@
+#!/bin/sh
+# Calamares expects locale-gen; Void regenerates locales in the glibc-locales trigger.
+exec xbps-reconfigure -f glibc-locales

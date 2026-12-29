@@ -58,9 +58,9 @@ usage() {
 	 mipsel, mipsel-musl,
 	 ppc, ppc-musl, ppc64le, ppc64le-musl, ppc64, ppc64-musl
 	 riscv64, riscv64-musl
-	
+
 	OPTIONS
-	 -b <system-pkg>  Set an alternative base-system package (default: base-container-full)
+	 -b <system-pkg>  Set an alternative lazy-base-system package (default: base-container-full)
 	 -c <cachedir>    Set XBPS cache directory (default: ./xbps-cachedir-<arch>)
 	 -C <file>        Full path to the XBPS configuration file
 	 -r <repo>        Use this XBPS repository. May be specified multiple times
@@ -90,7 +90,7 @@ while getopts "b:C:c:hr:x:z:o:V" opt; do
         c) XBPS_CACHEDIR="--cachedir=$OPTARG";;
         r) XBPS_REPOSITORY="$XBPS_REPOSITORY --repository=$OPTARG";;
         x) COMPRESSOR_THREADS="$OPTARG" ;;
-        z) COMPRESSOR="$OPTARG" ;;
+		z) COMPRESSOR="$OPTARG" ;;
         o) FILENAME="$OPTARG" ;;
         V) version; exit 0;;
         h) usage; exit 0;;
@@ -193,23 +193,23 @@ fi
 # same as the host, this needs to be done via qemu.
 info_msg "Reconfiguring packages for ${XBPS_TARGET_ARCH} ..."
 
-# This step sets up enough of the base-files that the chroot will work
+# This step sets up enough of the lazy-base-files that the chroot will work
 # and they can be reconfigured natively.  Without this step there
 # isn't enough configured for ld to work.  This step runs as the host
 # architecture, but we may need to set up XBPS_ARCH for the target
 # architecture (but only when compatible).
 if is_target_native "$XBPS_TARGET_ARCH"; then
-    run_cmd_target "xbps-reconfigure --rootdir $ROOTFS base-files"
+    run_cmd_target "xbps-reconfigure --rootdir $ROOTFS lazy-base-files"
 else
-    run_cmd "xbps-reconfigure --rootdir $ROOTFS base-files"
+    run_cmd "xbps-reconfigure --rootdir $ROOTFS lazy-base-files"
 fi
 
 # Now running as the target system, this step reconfigures the
-# base-files completely.  Certain things just won't work in the first
+# lazy-base-files completely.  Certain things just won't work in the first
 # pass, so this cleans up any issues that linger.
-run_cmd_chroot "$ROOTFS" "env -i xbps-reconfigure -f base-files"
+run_cmd_chroot "$ROOTFS" "env -i xbps-reconfigure -f lazy-base-files"
 
-# Once base-files is configured and functional its possible to
+# Once lazy-base-files is configured and functional its possible to
 # configure the rest of the system.
 run_cmd_chroot "$ROOTFS" "xbps-reconfigure -a"
 
@@ -223,7 +223,7 @@ info_msg "Setting the default root password ('voidlinux')"
 if [ ! -f "$ROOTFS/etc/shadow" ] ; then
     run_cmd_chroot "$ROOTFS" pwconv
 fi
-echo root:voidlinux | run_cmd_chroot "$ROOTFS" "chpasswd -c SHA512" || die "Could not set default credentials"
+echo root:lazylinux | run_cmd_chroot "$ROOTFS" "chpasswd -c SHA512" || die "Could not set default credentials"
 rm -f "$ROOTFS/etc/.pwd.lock"
 
 # At this point we're done running things in the chroot and we can

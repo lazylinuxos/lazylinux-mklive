@@ -17,7 +17,7 @@ VAI_print_step() {
 VAI_welcome() {
     clear
     printf "=============================================================\n"
-    printf "================ Void Linux Auto-Installer ==================\n"
+    printf "================ Lazy Linux Auto-Installer ==================\n"
     printf "=============================================================\n"
 }
 
@@ -86,12 +86,12 @@ VAI_install_xbps_keys() {
 
 VAI_install_base_system() {
     # Install a base system
-    _grub="grub"
+    _grub="lazy-grub"
     if [ -d /sys/firmware/efi ] ; then
-        _grub="${_grub} grub-x86_64-efi"
+        _grub="${_grub} lazy-grub-x86_64-efi"
     fi
 
-    XBPS_ARCH="${XBPS_ARCH}" xbps-install -Sy -R "${xbpsrepository}" -r /mnt base-system ${_grub}
+    XBPS_ARCH="${XBPS_ARCH}" xbps-install -Sy -R "${xbpsrepository}" -r /mnt lazy-base-system ${_grub}
 
     # Install additional packages
     if [  -n "${pkgs}" ] ; then
@@ -226,7 +226,7 @@ VAI_configure_autoinstall() {
     timezone="America/Chicago"
     keymap="us"
     libclocale="en_US.UTF-8"
-    username="voidlinux"
+    username="lazylinux"
     end_action="shutdown"
     end_script="/bin/true"
 
@@ -268,7 +268,7 @@ VAI_configure_autoinstall() {
         *mmc*|*nvme*)
             partsep="p"
             ;;
-    esac
+    esac    
 }
 
 VAI_main() {

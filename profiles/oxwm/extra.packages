@@ -1,0 +1,105 @@
+#BASE PKGS
+    elogind
+
+# BLUETOOTH
+    bluetui
+
+# POWER
+    power-profiles-daemon
+    tlpui
+
+# UTILITIES
+    acpi
+    aerc
+    arandr
+    autorandr
+    azote
+    betterlockscreen
+    bookokrat
+    brightnessctl
+    btop
+    caffeine-ng
+    cliamp
+    clipmenu
+    dbus-x11
+    dnsmasq
+    dunst
+    feh
+    hddtemp
+    khal
+    kimun-notes
+    lazysql
+    lazyssh
+    libnotify
+    lxqt-policykit
+    matugen
+    mpc
+    mpv
+    mupdf
+    netwatch
+    nwg-look
+    pamixer
+    picom
+    playerctl
+    pulsemixer
+    qrencode
+    qt5ct
+    qt6ct
+    rura
+    sesh
+    setxkbmap
+    tesseract-ocr
+    tesseract-ocr-eng
+    tesseract-ocr-hye
+    tesseract-ocr-rus
+    tesseract-ocr-script-Armenian
+    udiskie
+    usbutils
+    util-linux
+    xbacklight
+    xbindkeys
+    xinput
+    xset
+    xsettingsd
+    xss-lock
+    xvkbd
+    ytsub
+    zathura
+    zathura-pdf-mupdf
+
+# REPOSITORIES
+
+# GUI
+    nare
+    lightdm-gtk-greeter-settings
+    Thunar
+    thunar-archive-plugin
+    thunar-media-tags-plugin
+    thunar-shares-plugin
+    thunar-volman
+    gnome-icon-theme-xfce
+
+# LAZY THEMES AND ICONS
+    lazy-catppuccin-tela-mix
+
+# LAZY REPO PACKAGES
+    darya
+    posting
+    superseedr
+    termscp-bin
+
+# DEFAULTS / TOOLS
+    musinator
+    flameshot
+    rofi
+    xclip
+    xsel
+    xdotool
+    xkill
+    xcolor
+    wmctrl
+    xkblayout-state
+    onboard
+    redshift-gtk
+    xlibre-repo
+    mousepad
