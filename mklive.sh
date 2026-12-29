@@ -249,6 +249,11 @@ validate_install_payload() {
         echo "install payload contains a kernel" >&2
         return 1
     fi
+
+    if find "$payload_root/lib/modules" -mindepth 2 -maxdepth 2 -type d -name kernel -print -quit 2>/dev/null | grep -q .; then
+        echo "install payload contains kernel modules" >&2
+        return 1
+    fi
 }
 
 build_install_payload() {
