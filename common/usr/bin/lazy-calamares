@@ -2,34 +2,57 @@
 # SPDX-FileCopyrightText: no
 # SPDX-License-Identifier: CC0-1.0
 set -eu
- 
+
 result=0
- 
-yad --title="LazyLinux Installer" \
-    --center \
-    --on-top \
-    --width=460 \
-    --height=260 \
-    --borders=20 \
-    --button="Online:0" \
-    --button="Offline:1" \
-    --text-align=left \
-    --text="<big><b>Welcome to LazyLinux!</b></big>
- 
+lang=${LANG%%_*}
+lang=${lang%%.*}
+
+if [ "$lang" = "hy" ]; then
+    yad --title="LazyLinux-ի տեղադրիչ" \
+        --center \
+        --on-top \
+        --width=460 \
+        --height=260 \
+        --borders=20 \
+        --button="Առցանց:0" \
+        --button="Անցանց:1" \
+        --text-align=left \
+        --text="<big><b>Բարի գալուստ LazyLinux։</b></big>
+
+Ընտրեք, թե ինչպես եք ցանկանում տեղադրել LazyLinux։
+
+<b>Առցանց տեղադրում</b>
+Ընտրեք ձեր աշխատասեղանի միջավայրը և հարմարեցրեք տեղադրումը։
+
+<b>Անցանց տեղադրում</b>
+Տեղադրեք նախապես կարգավորված XFCE աշխատասեղանը՝ պատճենելով աշխատող համակարգը։" || result=$?
+else
+    yad --title="LazyLinux Installer" \
+        --center \
+        --on-top \
+        --width=460 \
+        --height=260 \
+        --borders=20 \
+        --button="Online:0" \
+        --button="Offline:1" \
+        --text-align=left \
+        --text="<big><b>Welcome to LazyLinux!</b></big>
+
 Choose how you would like to install LazyLinux.
- 
+
 <b>Online installation</b>
 Choose your desktop environment and customize your installation.
- 
+
 <b>Offline installation</b>
 Install the preconfigured XFCE desktop by copying the live system." || result=$?
- 
+fi
+
 case "$result" in
     0) mode=online ;;
     1) mode=offline ;;
     *) exit 0 ;;
 esac
- 
+
 sudo ln -sfn "/etc/calamares/settings-${mode}.conf" /etc/calamares/settings.conf
- 
+
 exec sudo -E calamares

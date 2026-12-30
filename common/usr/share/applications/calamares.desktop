@@ -2,11 +2,14 @@
 Type=Application
 Version=1.0
 Name=Install LazyLinux
+Name[hy]=Տեղադրել LazyLinux
 GenericName=System Installer
+GenericName[hy]=Համակարգի տեղադրիչ
 Keywords=calamares;system;installer;
 TryExec=lazy-calamares
 Exec=lazy-calamares
 Comment=Calamares — LazyLinux Linux Installer
+Comment[hy]=Calamares — LazyLinux-ի տեղադրիչ
 Icon=sloth
 Terminal=false
 StartupNotify=true

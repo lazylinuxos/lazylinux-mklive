@@ -167,6 +167,9 @@
     onlyoffice-bin
     webapp-manager
 
+# LOCALIZATION
+    lazy-l10n-hy
+
 # LAZY THEMES AND ICONS
     lazy-theme-config
     papirus-icon-theme
